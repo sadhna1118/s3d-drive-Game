@@ -220,6 +220,11 @@ export class DateExperienceManager {
     this._v2 = new THREE.Vector3();
     this._v3 = new THREE.Vector3();
 
+    this._lastEmitAt = 0;
+    this._lastEmitDist = -999;
+    this._lastEmitPhase = '';
+    this._entryStartPos = new THREE.Vector3();
+    this._entryStartYaw = 0;
     this.onStateChange = null;
     this.onToast = null;
   }
@@ -677,8 +682,16 @@ export class DateExperienceManager {
     const dropYaw = (worldVenue.facingAngle || 0) - Math.PI * 0.5;
     const gateEntry = worldVenue.gateEntryPos || worldVenue.parkingPos;
 
-    // Position car cleanly at compound entrance gate ready to drive inside to front portico!
-    this.setCarTransform(gateEntry, (worldVenue.facingAngle || 0) + Math.PI);
+    // Start compound drive smoothly from car's actual entry position if already inside gate mouth
+    const carPosNow = this.playerCar?.physics?.position;
+    if (carPosNow && carPosNow.distanceTo(gateEntry) < 16) {
+      this._entryStartPos.copy(carPosNow);
+      this._entryStartYaw = this.playerCar?.physics?.rotationY ?? ((worldVenue.facingAngle || 0) + Math.PI);
+    } else {
+      this._entryStartPos.copy(gateEntry);
+      this._entryStartYaw = (worldVenue.facingAngle || 0) + Math.PI;
+      this.setCarTransform(gateEntry, this._entryStartYaw);
+    }
 
     if (!this.boyRig) {
       this.boyRig = this.createStandingPerson(false);
@@ -1210,14 +1223,26 @@ export class DateExperienceManager {
 
     if (this.phase === 'DRIVING' || this.phase === 'DRIVE_HOME') {
       const info = this.getDistanceInfo();
-      if (info.distance < 15.5 && info.speedKmh < 26) {
+      const gateDist = (this.playerCar?.physics && worldVenue.gateEntryPos)
+        ? this.playerCar.physics.position.distanceTo(worldVenue.gateEntryPos)
+        : info.distance;
+      if ((gateDist < 12.5 && info.speedKmh < 38) || (info.distance < 14.5 && info.speedKmh < 24)) {
         if (this.phase === 'DRIVE_HOME') {
           this.enterHomeArrived();
         } else {
           this.triggerArrivalCutscene(false);
         }
+        return;
       }
-      this.emitUIState(info);
+      // Throttle HUD DOM updates during cruising to eliminate frame drops
+      const nowMs = performance.now();
+      const roundedDist = Math.round(info.distance);
+      if (this._lastEmitPhase !== this.phase || Math.abs(roundedDist - this._lastEmitDist) >= 2 || (nowMs - this._lastEmitAt) > 160) {
+        this._lastEmitAt = nowMs;
+        this._lastEmitDist = roundedDist;
+        this._lastEmitPhase = this.phase;
+        this.emitUIState(info);
+      }
       return;
     }
 
@@ -1236,9 +1261,14 @@ export class DateExperienceManager {
       if (t < 2.4) {
         const u = t / 2.4;
         const easeU = 1 - Math.pow(1 - u, 2);
-        const carPos = new THREE.Vector3().lerpVectors(gatePos, dropPos, easeU);
+        const startPos = (this._entryStartPos && this._entryStartPos.lengthSq() > 0) ? this._entryStartPos : gatePos;
+        const startYaw = (this._entryStartPos && this._entryStartPos.lengthSq() > 0) ? this._entryStartYaw : entryYaw;
+        const carPos = new THREE.Vector3().lerpVectors(startPos, dropPos, easeU);
+        let dYaw = dropYaw - startYaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
         const turnU = Math.max(0, (u - 0.35) / 0.65);
-        const currYaw = entryYaw + (dropYaw - entryYaw) * turnU;
+        const currYaw = startYaw + dYaw * turnU;
         this.setCarTransform(carPos, currYaw);
         this.boyRig.root.visible = false;
         this.girlRig.root.visible = false;

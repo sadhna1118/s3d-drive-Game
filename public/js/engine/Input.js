@@ -11,20 +11,11 @@ export const GRAPHICS_PRESETS = {
     bloomMode: 'cinematic',
     speedFxEnabled: true,
     headlightsEnabled: true,
-    resolutionScale: 1.75,
-    exposure: 1.18
+    resolutionScale: 1.4,
+    exposure: 1.15
   },
   high: {
     id: 'high',
-    shadowQuality: 'ultra',
-    bloomMode: 'subtle',
-    speedFxEnabled: true,
-    headlightsEnabled: true,
-    resolutionScale: 1.5,
-    exposure: 1.14
-  },
-  medium: {
-    id: 'medium',
     shadowQuality: 'standard',
     bloomMode: 'subtle',
     speedFxEnabled: true,
@@ -32,25 +23,34 @@ export const GRAPHICS_PRESETS = {
     resolutionScale: 1.0,
     exposure: 1.12
   },
+  medium: {
+    id: 'medium',
+    shadowQuality: 'standard',
+    bloomMode: 'off',
+    speedFxEnabled: true,
+    headlightsEnabled: true,
+    resolutionScale: 0.9,
+    exposure: 1.1
+  },
   low: {
     id: 'low',
     shadowQuality: 'off',
     bloomMode: 'off',
     speedFxEnabled: false,
     headlightsEnabled: false,
-    resolutionScale: 0.85,
-    exposure: 1.1
+    resolutionScale: 0.8,
+    exposure: 1.08
   }
 };
 
 export const DEFAULT_SYSTEM_SETTINGS = {
   graphicsPreset: 'high',
-  shadowQuality: 'ultra',
-  bloomMode: 'cinematic',
+  shadowQuality: 'standard',
+  bloomMode: 'subtle',
   speedFxEnabled: true,
   headlightsEnabled: true,
-  exposure: 1.15,
-  resolutionScale: 1.5,
+  exposure: 1.12,
+  resolutionScale: 1.0,
   fovScale: 'normal', // 'off' | 'normal' | 'intense'
   cameraDistance: 'medium', // 'close' | 'medium' | 'wide'
   fpsCounter: false,
@@ -209,16 +209,11 @@ export class InputManager {
 
   loadSystemSettings() {
     try {
-      const raw = localStorage.getItem('s3d_system_settings_v1');
+      const raw = localStorage.getItem('s3d_system_settings_v2');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           this.systemSettings = { ...DEFAULT_SYSTEM_SETTINGS, ...parsed };
-        }
-      } else {
-        const legacyQ = localStorage.getItem('s3d_graphics_quality');
-        if (legacyQ === 'balanced') {
-          this.applyGraphicsPreset('medium');
         }
       }
     } catch (e) {}
@@ -226,7 +221,7 @@ export class InputManager {
 
   saveSystemSettings() {
     try {
-      localStorage.setItem('s3d_system_settings_v1', JSON.stringify(this.systemSettings));
+      localStorage.setItem('s3d_system_settings_v2', JSON.stringify(this.systemSettings));
     } catch (e) {}
   }
 

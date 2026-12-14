@@ -342,6 +342,8 @@ export class Track {
     this.redBalloons = [];
     this.dateHeartBoardMesh = null;
     this.dateVenues = {};
+    this.dateLayoutSpecs = [];
+    this.gateOpenings = [];
     this.homeVenue = null;
     this.activeDateVenueId = 'shah_rasoi';
     this.dateBeaconGroup = null;
@@ -412,6 +414,8 @@ export class Track {
     this.redBalloons = [];
     this.dateHeartBoardMesh = null;
     this.dateVenues = {};
+    this.dateLayoutSpecs = [];
+    this.gateOpenings = [];
     this.homeVenue = null;
     this.dateBeaconGroup = null;
     this.metroTrain = null;
@@ -449,6 +453,9 @@ export class Track {
         rightEdge: point.clone().addScaledVector(normal, -halfWidth)
       });
     }
+
+    // Precompute Café & Home driveway placements BEFORE barriers & lights so we cut exact gate openings cleanly
+    this.computeDateVenueSpecs();
 
     for (let i = 0; i <= segments; i++) {
       const sp = this.samplePoints[i];
@@ -495,14 +502,14 @@ export class Track {
         asphaltTexture.wrapS = THREE.RepeatWrapping;
         asphaltTexture.wrapT = THREE.RepeatWrapping;
         asphaltTexture.repeat.set(1, 1);
-        asphaltTexture.anisotropy = 8;
+        asphaltTexture.anisotropy = 4;
       }
       roughnessMap = this.generateAsphaltRoughnessMap(this.trackId === 'city_monsoon' || this.weather === 'rain');
       if (roughnessMap) {
         roughnessMap.wrapS = THREE.RepeatWrapping;
         roughnessMap.wrapT = THREE.RepeatWrapping;
         roughnessMap.repeat.set(1, 1);
-        roughnessMap.anisotropy = 8;
+        roughnessMap.anisotropy = 4;
       }
     } catch (e) {
       console.warn('asphaltTexture setup fallback:', e);
@@ -689,10 +696,136 @@ export class Track {
     }
   }
 
+  computeDateVenueSpecs() {
+    this.dateLayoutSpecs = [];
+    this.gateOpenings = [];
+    if (!this.samplePoints.length) return;
+
+    const halfWidth = this.trackWidth * 0.5;
+    const findClosestSp = (x, z) => {
+      let bestSp = this.samplePoints[0];
+      let bestD = Infinity;
+      for (let i = 0; i < this.samplePoints.length - 1; i++) {
+        const sp = this.samplePoints[i];
+        const dx = x - sp.position.x;
+        const dz = z - sp.position.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestD) {
+          bestD = dSq;
+          bestSp = sp;
+        }
+      }
+      return bestSp;
+    };
+
+    const makeSpecAtU = (uFrac, id, name, badgeText, accentCss, accentColorHex, isFavorite = false, isHome = false) => {
+      const idx = Math.floor(uFrac * (this.samplePoints.length - 1)) % this.samplePoints.length;
+      const sp = this.samplePoints[idx];
+      let chosenSign = 1;
+      for (const s of [1, -1]) {
+        const testPav = sp.position.clone().addScaledVector(sp.normal, s * 32);
+        if (this.isPointClearOfTrack(testPav.x, testPav.z, 17)) {
+          chosenSign = s;
+          break;
+        }
+      }
+      const pavilionPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * 33).setY(0);
+      const parkingPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * (halfWidth + 2.5)).setY(0);
+      const roadMouthPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * (halfWidth - 0.4)).setY(0);
+      const compoundMidPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * (halfWidth + 11.5)).setY(0);
+
+      this.gateOpenings.push({
+        id,
+        uCenter: sp.u,
+        sideSign: chosenSign,
+        halfUSpan: 9.2 / Math.max(200, this.totalLength || 2000),
+        roadMouthPos,
+        compoundMidPos
+      });
+
+      return { id, name, badgeText, accentCss, accentColorHex, isFavorite, isHome, pavilionPos, parkingPos, roadMouthPos, compoundMidPos, sideSign: chosenSign };
+    };
+
+    // Place Shah Rasoi reliably beside Emerald Blvd overlook (compute exact road mouth on same normal!)
+    const shahSp = findClosestSp(-43, 108);
+    const shahSign = (new THREE.Vector3(-43, 0, 108).sub(shahSp.position).dot(shahSp.normal) >= 0) ? 1 : -1;
+    const shahPav = shahSp.position.clone().addScaledVector(shahSp.normal, shahSign * 34).setY(0);
+    const shahPark = shahSp.position.clone().addScaledVector(shahSp.normal, shahSign * (halfWidth + 2.5)).setY(0);
+    const shahMouth = shahSp.position.clone().addScaledVector(shahSp.normal, shahSign * (halfWidth - 0.4)).setY(0);
+    const shahCompMid = shahSp.position.clone().addScaledVector(shahSp.normal, shahSign * (halfWidth + 11.5)).setY(0);
+
+    this.gateOpenings.push({
+      id: 'shah_rasoi',
+      uCenter: shahSp.u,
+      sideSign: shahSign,
+      halfUSpan: 9.2 / Math.max(200, this.totalLength || 2000),
+      roadMouthPos: shahMouth,
+      compoundMidPos: shahCompMid
+    });
+
+    this.dateLayoutSpecs = [
+      {
+        id: 'shah_rasoi',
+        name: 'Shah Rasoi',
+        badgeText: '100% PURE VEG • FAVORITE',
+        accentCss: '#ff4d88',
+        accentColorHex: 0xff4d88,
+        isFavorite: true,
+        isHome: false,
+        pavilionPos: shahPav,
+        parkingPos: shahPark,
+        roadMouthPos: shahMouth,
+        compoundMidPos: shahCompMid,
+        sideSign: shahSign
+      },
+      makeSpecAtU(0.28, 'velvet_brew', 'Velvet Brew Café', 'ARTISANAL PURE VEG CAFÉ', '#fb923c', 0xfb923c, false, false),
+      makeSpecAtU(0.55, 'moonlight_courtyard', 'Moonlight Courtyard', 'PURE VEG STARLIGHT LOUNGE', '#38bdf8', 0x38bdf8, false, false),
+      makeSpecAtU(0.81, 'rosewood_bistro', 'Rosewood Bistro', 'ACOUSTIC PURE VEG BISTRO', '#c084fc', 0xc084fc, false, false),
+      makeSpecAtU(0.93, 'home_villa', 'Home Sweet Home', 'SAFE RETURN', '#4ade80', 0x4ade80, true, true)
+    ];
+  }
+
+  isSegmentOpenOnSide(u, isInnerSide) {
+    if (!this.gateOpenings || !this.gateOpenings.length) return false;
+    const targetSign = isInnerSide ? 1 : -1;
+    for (let i = 0; i < this.gateOpenings.length; i++) {
+      const op = this.gateOpenings[i];
+      if (op.sideSign !== targetSign) continue;
+      let du = Math.abs(u - op.uCenter);
+      if (du > 0.5) du = 1 - du;
+      if (du <= op.halfUSpan) return true;
+    }
+    return false;
+  }
+
+  getPassageAllowance(pos, trackInfo) {
+    const strictHalf = this.trackWidth * 0.5 - 1.25;
+    if (!this.gateOpenings || !this.gateOpenings.length || !trackInfo?.sample) {
+      return { maxHalfWidth: strictHalf, isOpenDriveway: false };
+    }
+    const u = trackInfo.sample.u;
+    const latSign = trackInfo.lateralOffset >= 0 ? 1 : -1;
+    for (let i = 0; i < this.gateOpenings.length; i++) {
+      const op = this.gateOpenings[i];
+      let du = Math.abs(u - op.uCenter);
+      if (du > 0.5) du = 1 - du;
+      const dx = pos.x - op.compoundMidPos.x;
+      const dz = pos.z - op.compoundMidPos.z;
+      const insideCompoundRadius = (dx * dx + dz * dz) < 324; // 18m around compound center
+      if ((latSign === op.sideSign && du <= op.halfUSpan * 1.15) || insideCompoundRadius) {
+        return { maxHalfWidth: 32.0, isOpenDriveway: true };
+      }
+    }
+    return { maxHalfWidth: strictHalf, isOpenDriveway: false };
+  }
+
   buildBarriers(innerVerts, outerVerts, segments) {
     const buildWallMesh = (verts, isInner) => {
       const indices = [];
       for (let i = 0; i < segments; i++) {
+        const uMid = (i + 0.5) / segments;
+        // Cut boundary barrier cleanly ONLY where a restaurant/home driveway opens into road!
+        if (this.isSegmentOpenOnSide(uMid, isInner)) continue;
         const r1 = i * 2;
         const r2 = (i + 1) * 2;
         indices.push(r1, r1 + 1, r2);
@@ -711,11 +844,11 @@ export class Track {
         side: THREE.DoubleSide
       });
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = true;
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       this.environmentGroup.add(mesh);
 
-      // Neon Guardrail Top Ribbon
+      // Neon Guardrail Top Ribbon (omitted cleanly at driveway openings too!)
       const neonStripVerts = [];
       const stripIndices = [];
       for (let i = 0; i <= segments; i++) {
@@ -726,6 +859,8 @@ export class Track {
         neonStripVerts.push(topX, topY + 0.16, topZ);
 
         if (i < segments) {
+          const uMid = (i + 0.5) / segments;
+          if (this.isSegmentOpenOnSide(uMid, isInner)) continue;
           const r1 = i * 2;
           const r2 = (i + 1) * 2;
           stripIndices.push(r1, r1 + 1, r2);
@@ -774,6 +909,7 @@ export class Track {
       const yaw = Math.atan2(sp.tangent.x, sp.tangent.z);
 
       [-1, 1].forEach((side) => {
+        if (this.isSegmentOpenOnSide(sp.u, side > 0)) return;
         const base = sp.position.clone().addScaledVector(sp.normal, side * halfW);
         dummy.position.set(base.x, base.y + 3.1, base.z);
         dummy.rotation.set(0, yaw, 0);
@@ -793,6 +929,9 @@ export class Track {
         idx++;
       });
     }
+    poleInst.count = idx;
+    armInst.count = idx;
+    lampInst.count = idx;
 
     poleInst.instanceMatrix.needsUpdate = true;
     armInst.instanceMatrix.needsUpdate = true;
@@ -809,6 +948,7 @@ export class Track {
       const sp = this.samplePoints[Math.floor((i / postCount) * (this.samplePoints.length - 1))];
       const yaw = Math.atan2(sp.tangent.x, sp.tangent.z);
       [-1, 1].forEach((side) => {
+        if (this.isSegmentOpenOnSide(sp.u, side > 0)) return;
         const p = sp.position.clone().addScaledVector(sp.normal, side * (this.trackWidth * 0.5 + 0.15));
         dummy.position.set(p.x, p.y + 0.72, p.z);
         dummy.rotation.set(0, yaw, 0);
@@ -817,6 +957,7 @@ export class Track {
         guardPostInst.setMatrixAt(gIdx++, dummy.matrix);
       });
     }
+    guardPostInst.count = gIdx;
     guardPostInst.instanceMatrix.needsUpdate = true;
     this.environmentGroup.add(guardPostInst);
 
@@ -2004,13 +2145,12 @@ export class Track {
     corner.position.set(7.8, 0.5, 1.8);
     corner.rotation.y = -0.42;
 
-    const rubyBalloonMat = new THREE.MeshPhysicalMaterial({
+    const rubyBalloonMat = new THREE.MeshStandardMaterial({
       color: 0xd91642,
       emissive: 0x3b0514,
-      emissiveIntensity: 0.22,
-      roughness: 0.28,
-      metalness: 0.1,
-      clearcoat: 0.65
+      emissiveIntensity: 0.24,
+      roughness: 0.30,
+      metalness: 0.14
     });
     const softPinkRoseMat = new THREE.MeshStandardMaterial({ color: 0xe86480, roughness: 0.55 });
     const stringMat = new THREE.MeshBasicMaterial({ color: 0xe7d39c });
@@ -2063,14 +2203,14 @@ export class Track {
     signFace.position.set(0, 3.45, 0.06);
     corner.add(signFrame, signFace);
 
-    // SO MANY Floating 3D Red Heart Balloons (framed around left/right pillars & top crown, leaving sign 100% clear)
+    // Floating 3D Red Heart Balloons (14 light shared-material balloons framing left, right & top crown)
     const balloonHeartGeo = this.create3DHeartGeo(0.32, 0.16);
     const balloonCoords = [
-      [-2.25, 2.35, 0.25], [-2.55, 2.85, -0.15], [-2.15, 3.45, 0.25], [-2.60, 3.85, 0.1],
-      [-2.25, 4.35, -0.2], [-1.75, 4.85, 0.25], [-1.15, 5.25, -0.15], [-0.55, 5.45, 0.2],
-      [2.25, 2.35, 0.25], [2.55, 2.85, -0.15], [2.15, 3.45, 0.25], [2.60, 3.85, 0.1],
-      [2.25, 4.35, -0.2], [1.75, 4.85, 0.25], [1.15, 5.25, -0.15], [0.55, 5.45, 0.2],
-      [0, 5.75, 0.15], [-2.40, 1.85, 0.45], [2.40, 1.85, 0.45], [-2.05, 2.65, 0.55], [2.05, 2.65, 0.55], [0, 5.35, -0.25]
+      [-2.25, 2.35, 0.25], [-2.55, 2.95, -0.15], [-2.15, 3.65, 0.25],
+      [-2.25, 4.35, -0.2], [-1.75, 4.85, 0.25], [-0.95, 5.30, -0.10],
+      [2.25, 2.35, 0.25], [2.55, 2.95, -0.15], [2.15, 3.65, 0.25],
+      [2.25, 4.35, -0.2], [1.75, 4.85, 0.25], [0.95, 5.30, -0.10],
+      [0, 5.75, 0.15], [0, 5.35, -0.25]
     ];
     balloonCoords.forEach(([bx, by, bz], idx) => {
       const bGroup = new THREE.Group();
@@ -2126,13 +2266,21 @@ export class Track {
     carpet.position.set(0, 0.52, 2.8);
     pav.add(deck, carpet);
 
-    // Compound Paved Driveway Apron + Valet Parking Bay + Open Entry Gate Pillars
+    // Compound Paved Driveway Apron + Connecting Entry Road from Main Highway Gap -> Gate Entrance!
     const compoundAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x35312f, roughness: 0.90, metalness: 0.04 });
     const wallStoneMat = new THREE.MeshStandardMaterial({ color: 0x8d6e53, roughness: 0.82 });
     const compoundApron = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.10, 12.0), compoundAsphaltMat);
     compoundApron.position.set(-2.5, 0.04, 13.2);
     compoundApron.receiveShadow = true;
-    pav.add(compoundApron);
+    const entryRoadBridge = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.09, 9.2), compoundAsphaltMat);
+    entryRoadBridge.position.set(0, 0.035, 22.0);
+    entryRoadBridge.receiveShadow = true;
+    [-3.45, 3.45].forEach((kx) => {
+      const sideKerb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 8.8), wallStoneMat);
+      sideKerb.position.set(kx, 0.09, 22.0);
+      pav.add(sideKerb);
+    });
+    pav.add(compoundApron, entryRoadBridge);
 
     // Side Compound Perimeter Walls (leaves open entrance gate right in center z=18.2!)
     [[-9.8, 18.2, 7.6, 0.6], [4.6, 18.2, 5.4, 0.6], [-13.4, 13.2, 0.6, 10.6], [8.4, 13.2, 0.6, 10.6]].forEach(([wx, wz, ww, wd]) => {
@@ -2330,26 +2478,40 @@ export class Track {
     };
   }
 
-  buildHomeVilla() {
-    // Scenic Home Sweet Home Villa off clear lawn near end of lap
-    const idx = Math.floor(0.93 * (this.samplePoints.length - 1)) % this.samplePoints.length;
-    const sp = this.samplePoints[idx];
-    let chosenSign = 1;
-    for (const s of [1, -1]) {
-      const tp = sp.position.clone().addScaledVector(sp.normal, s * 28);
-      if (this.isPointClearOfTrack(tp.x, tp.z, 17)) {
-        chosenSign = s;
-        break;
+  buildHomeVilla(spec = null) {
+    // Scenic Home Sweet Home Villa connected cleanly via open driveway off main road
+    let villaPos, parkPos;
+    if (spec?.pavilionPos && spec?.parkingPos) {
+      villaPos = spec.pavilionPos.clone();
+      parkPos = spec.parkingPos.clone();
+    } else {
+      const idx = Math.floor(0.93 * (this.samplePoints.length - 1)) % this.samplePoints.length;
+      const sp = this.samplePoints[idx];
+      let chosenSign = 1;
+      for (const s of [1, -1]) {
+        const tp = sp.position.clone().addScaledVector(sp.normal, s * 28);
+        if (this.isPointClearOfTrack(tp.x, tp.z, 17)) {
+          chosenSign = s;
+          break;
+        }
       }
+      villaPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * 30).setY(0);
+      parkPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * 14.5).setY(0);
     }
-    const villaPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * 28).setY(0);
-    const parkPos = sp.position.clone().addScaledVector(sp.normal, chosenSign * 14.2).setY(0);
 
     const home = new THREE.Group();
     home.position.copy(villaPos);
     const dir = parkPos.clone().sub(villaPos).setY(0);
     const facingAngle = Math.atan2(dir.x, dir.z);
     home.rotation.y = facingAngle;
+
+    // Connecting Home Driveway Lane from Open Road Gap -> Villa Porch
+    const homeLane = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 0.09, 16.0),
+      new THREE.MeshStandardMaterial({ color: 0x3a3735, roughness: 0.9 })
+    );
+    homeLane.position.set(0, 0.035, 11.8);
+    home.add(homeLane);
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xfef3e2, roughness: 0.65 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.72 });
@@ -2423,50 +2585,18 @@ export class Track {
 
   buildDatePavilion() {
     this.dateVenues = {};
-
-    const findSideSpot = (uFrac, name, badgeText, accentCss, accentColorHex, isFavorite = false) => {
-      const idx = Math.floor(uFrac * (this.samplePoints.length - 1)) % this.samplePoints.length;
-      const sp = this.samplePoints[idx];
-      let chosenSign = 1;
-      for (const s of [1, -1]) {
-        const testPav = sp.position.clone().addScaledVector(sp.normal, s * 30);
-        if (this.isPointClearOfTrack(testPav.x, testPav.z, 17)) {
-          chosenSign = s;
-          break;
-        }
+    if (!this.dateLayoutSpecs || !this.dateLayoutSpecs.length) {
+      this.computeDateVenueSpecs();
+    }
+    let homeSpec = null;
+    this.dateLayoutSpecs.forEach((spec) => {
+      if (spec.isHome) {
+        homeSpec = spec;
+      } else {
+        this.dateVenues[spec.id] = this.buildSingleCafePavilion(spec);
       }
-      return {
-        id: name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/_cafe$/, ''),
-        name,
-        badgeText,
-        accentCss,
-        accentColorHex,
-        isFavorite,
-        pavilionPos: sp.position.clone().addScaledVector(sp.normal, chosenSign * 34).setY(0),
-        parkingPos: sp.position.clone().addScaledVector(sp.normal, chosenSign * 14.5).setY(0)
-      };
-    };
-
-    const specs = [
-      {
-        id: 'shah_rasoi',
-        name: 'Shah Rasoi',
-        badgeText: '100% PURE VEG • FAVORITE',
-        accentCss: '#ff4d88',
-        accentColorHex: 0xff4d88,
-        isFavorite: true,
-        pavilionPos: new THREE.Vector3(-43, 0, 108),
-        parkingPos: new THREE.Vector3(-14.5, 0, 108)
-      },
-      { ...findSideSpot(0.28, 'Velvet Brew Café', 'ARTISANAL PURE VEG CAFÉ', '#fb923c', 0xfb923c, false), id: 'velvet_brew' },
-      { ...findSideSpot(0.55, 'Moonlight Courtyard', 'PURE VEG STARLIGHT LOUNGE', '#38bdf8', 0x38bdf8, false), id: 'moonlight_courtyard' },
-      { ...findSideSpot(0.81, 'Rosewood Bistro', 'ACOUSTIC PURE VEG BISTRO', '#c084fc', 0xc084fc, false), id: 'rosewood_bistro' }
-    ];
-
-    specs.forEach((spec) => {
-      this.dateVenues[spec.id] = this.buildSingleCafePavilion(spec);
     });
-    this.buildHomeVilla();
+    this.buildHomeVilla(homeSpec);
 
     const beacon = new THREE.Group();
     const bHeart = new THREE.Mesh(this.create3DHeartGeo(1.3, 0.45), new THREE.MeshBasicMaterial({ color: 0xff3b78 }));
@@ -2809,7 +2939,9 @@ export class Track {
     let closestIndex = 0;
     const len = this.samplePoints.length - 1;
 
-    for (let i = 0; i < len; i++) {
+    // 2-stage coarse + fine lookup (5x fewer per-frame distance checks!)
+    const stride = 6;
+    for (let i = 0; i < len; i += stride) {
       const sp = this.samplePoints[i];
       const dx = pos.x - sp.position.x;
       const dy = pos.y - sp.position.y;
@@ -2818,6 +2950,19 @@ export class Track {
       if (sqDist < minSqDist) {
         minSqDist = sqDist;
         closestIndex = i;
+      }
+    }
+    const baseCoarse = closestIndex;
+    for (let off = -stride; off <= stride; off++) {
+      const idx = (baseCoarse + off + len) % len;
+      const sp = this.samplePoints[idx];
+      const dx = pos.x - sp.position.x;
+      const dy = pos.y - sp.position.y;
+      const dz = pos.z - sp.position.z;
+      const sqDist = dx * dx + dy * dy + dz * dz;
+      if (sqDist < minSqDist) {
+        minSqDist = sqDist;
+        closestIndex = idx;
       }
     }
 

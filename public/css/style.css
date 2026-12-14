@@ -1088,11 +1088,25 @@ body, html {
   border: 1px solid rgba(255, 77, 136, 0.6);
 }
 .hud-date-nav-pill {
-  padding: 7px 14px;
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
   border-radius: 99px;
   border-color: rgba(255, 77, 136, 0.55) !important;
-  background: rgba(24, 10, 22, 0.85) !important;
+  background: rgba(20, 10, 22, 0.86) !important;
   pointer-events: auto;
+  z-index: 44;
+  max-width: min(740px, 94vw);
+}
+#screen-hud.date-hud-active .hud-pos-lap-box,
+#screen-hud.date-hud-active .hud-timer-box,
+#screen-hud.date-hud-active .hud-leaderboard-box {
+  display: none !important;
+}
+#screen-hud.date-hud-active .hud-top-bar {
+  margin-top: 34px;
 }
 .date-cutscene-banner {
   position: fixed;

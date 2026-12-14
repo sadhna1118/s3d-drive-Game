@@ -123,8 +123,11 @@ export class GameRenderer {
 
     try {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
       this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
+      this._shadowFrameIdx = 0;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       if (THREE.ACESFilmicToneMapping) this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.15;
@@ -529,6 +532,10 @@ export class GameRenderer {
     try {
       if (this.skyDome && this.camera) {
         this.skyDome.position.copy(this.camera.position);
+      }
+      if (this.renderer.shadowMap.enabled) {
+        this._shadowFrameIdx = ((this._shadowFrameIdx || 0) + 1) % 2;
+        if (this._shadowFrameIdx === 0) this.renderer.shadowMap.needsUpdate = true;
       }
       if (this.usePostProcessing && this.composer) {
         this.composer.render();

@@ -1261,22 +1261,31 @@ export class UIManager {
     if (this.hudFpsPill && this.lastSystemSettings?.fpsCounter) {
       this.hudFpsPill.textContent = `${fps} FPS`;
     }
-    if (this.hudSpeedNumber) this.hudSpeedNumber.textContent = displaySpeed;
+    if (this.hudSpeedNumber && this._lastHudSpeed !== displaySpeed) {
+      this._lastHudSpeed = displaySpeed;
+      this.hudSpeedNumber.textContent = displaySpeed;
+    }
     if (this.hudGear) {
-      this.hudGear.textContent = physics.gear;
+      if (this._lastHudGear !== physics.gear) {
+        this._lastHudGear = physics.gear;
+        this.hudGear.textContent = physics.gear;
+      }
       this.hudGear.classList.toggle('shift-alert', !!(physics.shiftLight && !physics.revLimiter));
       this.hudGear.classList.toggle('redline-limiter', !!physics.revLimiter);
     }
 
     if (this.hudTransMode) {
       const isManual = physics.transmissionMode === 'manual';
-      this.hudTransMode.textContent = isManual ? 'MANUAL' : 'AUTO';
-      this.hudTransMode.classList.toggle('manual', isManual);
+      if (this._lastHudManual !== isManual) {
+        this._lastHudManual = isManual;
+        this.hudTransMode.textContent = isManual ? 'MANUAL' : 'AUTO';
+        this.hudTransMode.classList.toggle('manual', isManual);
+      }
     }
 
     const rpmPercent = Math.min(100, (physics.rpm / physics.maxRpm) * 100);
     if (this.hudRpmBar) {
-      this.hudRpmBar.style.width = `${rpmPercent}%`;
+      this.hudRpmBar.style.width = `${rpmPercent.toFixed(1)}%`;
       if (rpmPercent > 85) this.hudRpmBar.classList.add('redline');
       else this.hudRpmBar.classList.remove('redline');
     }
@@ -1284,10 +1293,12 @@ export class UIManager {
     if (this.hudRpmLeds) {
       const leds = this.hudRpmLeds.children;
       const litCount = Math.round((rpmPercent / 100) * leds.length);
-      for (let i = 0; i < leds.length; i++) {
-        leds[i].className = 'rpm-led';
-        if (i < litCount) {
-          leds[i].classList.add(i < 5 ? 'lit-low' : (i < 8 ? 'lit-mid' : 'lit-high'));
+      if (this._lastLitLeds !== litCount) {
+        this._lastLitLeds = litCount;
+        for (let i = 0; i < leds.length; i++) {
+          leds[i].className = i < litCount
+            ? `rpm-led ${i < 5 ? 'lit-low' : (i < 8 ? 'lit-mid' : 'lit-high')}`
+            : 'rpm-led';
         }
       }
     }
@@ -1354,24 +1365,30 @@ export class UIManager {
     if (this.hudCurrentTime) this.hudCurrentTime.textContent = this.formatTime(currLapTimeSec);
     if (this.hudBestTime) this.hudBestTime.textContent = physics.bestLapTime ? this.formatTime(physics.bestLapTime) : '--:--.--';
 
-    if (this.hudLeaderboardList && leaderboard.length > 0) {
-      this.hudLeaderboardList.innerHTML = '';
-      leaderboard.slice(0, 6).forEach((entry, idx) => {
-        const item = document.createElement('div');
-        item.className = `lb-item ${entry.isMe ? 'lb-me' : ''}`;
-        const safeCol = this.safeColor(entry.color, '#00f0ff');
-        item.innerHTML = `
-          <span class="lb-pos">${idx + 1}</span>
-          <span class="lb-name" style="color:${safeCol}">${this.escapeHtml(entry.name)}</span>
-          <span class="lb-gap">${this.escapeHtml(entry.gap || '')}</span>
-        `;
-        this.hudLeaderboardList.appendChild(item);
+    if (this.hudLeaderboardList && leaderboard.length > 0 && (!this._lastLbAt || now - this._lastLbAt > 200)) {
+      this._lastLbAt = now;
+      const lbSlice = leaderboard.slice(0, 6);
+      const lbKey = lbSlice.map((e, idx) => `${idx}:${e.name}:${e.gap || ''}`).join('|');
+      if (this._lastLbKey !== lbKey) {
+        this._lastLbKey = lbKey;
+        this.hudLeaderboardList.innerHTML = '';
+        lbSlice.forEach((entry, idx) => {
+          const item = document.createElement('div');
+          item.className = `lb-item ${entry.isMe ? 'lb-me' : ''}`;
+          const safeCol = this.safeColor(entry.color, '#00f0ff');
+          item.innerHTML = `
+            <span class="lb-pos">${idx + 1}</span>
+            <span class="lb-name" style="color:${safeCol}">${this.escapeHtml(entry.name)}</span>
+            <span class="lb-gap">${this.escapeHtml(entry.gap || '')}</span>
+          `;
+          this.hudLeaderboardList.appendChild(item);
 
-        if (entry.isMe && this.hudPositionNumber) {
-          this.hudPositionNumber.textContent = idx + 1;
-        }
-      });
-      if (this.hudTotalRacers) this.hudTotalRacers.textContent = leaderboard.length;
+          if (entry.isMe && this.hudPositionNumber) {
+            this.hudPositionNumber.textContent = idx + 1;
+          }
+        });
+        if (this.hudTotalRacers) this.hudTotalRacers.textContent = leaderboard.length;
+      }
     }
 
     if (this.hudDriftBox) {
@@ -1710,6 +1727,7 @@ export class UIManager {
   }
 
   syncDateExperienceUI(state) {
+    this.screenHUD?.classList.toggle('date-hud-active', !!(state && state.active));
     if (!state || !state.active) {
       this.hudDateNavPill?.classList.add('hidden');
       this.panelDateCafe?.classList.add('hidden');

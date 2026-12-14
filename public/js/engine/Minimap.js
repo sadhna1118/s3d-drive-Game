@@ -105,13 +105,16 @@ export class Minimap {
         const isSel = v.id === this.track.activeDateVenueId;
         this.ctx.save();
         this.ctx.fillStyle = isSel ? '#ff4d88' : '#ffd166';
-        if (isSel) {
-          this.ctx.shadowColor = '#ff4d88';
-          this.ctx.shadowBlur = 8;
-        }
         this.ctx.beginPath();
         this.ctx.arc(vp.x, vp.y, isSel ? 4.5 : 3.0, 0, Math.PI * 2);
         this.ctx.fill();
+        if (isSel) {
+          this.ctx.strokeStyle = 'rgba(255, 77, 136, 0.55)';
+          this.ctx.lineWidth = 2;
+          this.ctx.beginPath();
+          this.ctx.arc(vp.x, vp.y, 7.0, 0, Math.PI * 2);
+          this.ctx.stroke();
+        }
         this.ctx.restore();
       });
     }
@@ -128,7 +131,7 @@ export class Minimap {
       this.ctx.fill();
     });
 
-    // 5. Draw Local Player Blip (Highlighted Heading Arrow)
+    // 5. Draw Local Player Blip (Highlighted Heading Arrow - fast canvas fill without software shadowBlur)
     if (playerCar) {
       const pos = playerCar.mesh.position;
       const pt = this.worldToCanvas(pos.x, pos.z);
@@ -138,10 +141,13 @@ export class Minimap {
       this.ctx.translate(pt.x, pt.y);
       this.ctx.rotate(-rotY);
 
+      this.ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      this.ctx.fill();
+
       // Player Triangle
       this.ctx.fillStyle = '#00f0ff';
-      this.ctx.shadowColor = '#00f0ff';
-      this.ctx.shadowBlur = 8;
       this.ctx.beginPath();
       this.ctx.moveTo(0, 7);
       this.ctx.lineTo(5, -5);

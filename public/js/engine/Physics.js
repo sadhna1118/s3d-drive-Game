@@ -666,7 +666,10 @@ export class VehiclePhysics {
   checkBarrierCollisions() {
     if (!this.track) return;
     const trackInfo = this.track.getClosestPoint(this.position);
-    const halfTrackWidth = this.track.trackWidth / 2 - 1.25;
+    const allowance = this.track.getPassageAllowance
+      ? this.track.getPassageAllowance(this.position, trackInfo)
+      : { maxHalfWidth: this.track.trackWidth / 2 - 1.25, isOpenDriveway: false };
+    const halfTrackWidth = allowance.maxHalfWidth;
 
     if (trackInfo.distance > halfTrackWidth) {
       const sp = trackInfo.sample;
