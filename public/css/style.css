@@ -398,6 +398,8 @@ body, html {
 /* Toast */
 .hud-toast-banner { position: fixed; top: -80px; left: 50%; transform: translateX(-50%); padding: 10px 24px; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 13px; color: var(--primary-neon); border-color: var(--primary-neon); z-index: 999; transition: top 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .hud-toast-banner.show { top: 20px; }
+.hud-toast-banner.toast-date-corner { left: 14px; right: auto; transform: none; top: -70px; padding: 6px 14px; font-size: 11px; max-width: min(360px, 85vw); }
+.hud-toast-banner.toast-date-corner.show { top: 40px; }
 
 /* Modals */
 .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(3, 6, 12, 0.85); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: center; z-index: 50; pointer-events: auto; }
@@ -1089,24 +1091,56 @@ body, html {
 }
 .hud-date-nav-pill {
   position: fixed;
-  top: 8px;
+  top: 2px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 5px 12px;
-  border-radius: 99px;
-  border-color: rgba(255, 77, 136, 0.55) !important;
-  background: rgba(20, 10, 22, 0.86) !important;
+  padding: 3px 12px;
+  border-radius: 0 0 14px 14px;
+  border-top: none !important;
+  border-color: rgba(255, 107, 157, 0.58) !important;
+  background: rgba(24, 8, 26, 0.72) !important;
+  backdrop-filter: blur(8px);
   pointer-events: auto;
   z-index: 44;
-  max-width: min(740px, 94vw);
+  max-width: min(880px, 98vw);
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+.hud-date-nav-pill::-webkit-scrollbar { display: none; }
+.hud-date-nav-inner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  justify-content: center;
+}
+.hud-date-couple-tag {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(255, 77, 136, 0.85);
+  letter-spacing: 0.7px;
+}
+.hud-date-sep {
+  color: rgba(255, 209, 102, 0.75);
+  font-weight: 800;
+  font-size: 10px;
 }
 #screen-hud.date-hud-active .hud-pos-lap-box,
 #screen-hud.date-hud-active .hud-timer-box,
-#screen-hud.date-hud-active .hud-leaderboard-box {
+#screen-hud.date-hud-active .hud-center-col,
+#screen-hud.date-hud-active .hud-leaderboard-box,
+#screen-hud.date-hud-active #hud-mode-badge,
+#screen-hud.date-hud-active #hud-climate-pill {
   display: none !important;
 }
 #screen-hud.date-hud-active .hud-top-bar {
   margin-top: 34px;
+  justify-content: flex-end;
+  padding: 0 12px;
 }
 .date-cutscene-banner {
   position: fixed;

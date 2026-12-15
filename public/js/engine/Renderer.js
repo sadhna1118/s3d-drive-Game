@@ -405,8 +405,8 @@ export class GameRenderer {
 
     if (this.renderer) {
       this.renderer.toneMappingExposure = exposure;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
-      this.renderer.setPixelRatio(Math.max(0.5, dpr * (resScale / Math.max(1, dpr))));
+      const safeScale = Math.max(0.5, Math.min(1.5, resScale));
+      this.renderer.setPixelRatio(safeScale);
 
       const wantShadows = shadowQ !== 'off';
       this.renderer.shadowMap.enabled = wantShadows;
@@ -445,7 +445,7 @@ export class GameRenderer {
       }
     }
 
-    this.usePostProcessing = !!(this.composer && (bloomMode !== 'off' || speedFx));
+    this.usePostProcessing = !!(this.composer && bloomMode !== 'off');
     this.onResize();
   }
 
@@ -468,14 +468,15 @@ export class GameRenderer {
   }
 
   setQuality(level = 'high') {
-    const isHigh = level === 'high' || level === 'ultra';
+    const isUltra = level === 'ultra';
+    const isHigh = level === 'high' || isUltra;
     this.applyGraphicsSettings({
       graphicsPreset: level,
-      shadowQuality: isHigh ? 'ultra' : 'off',
-      bloomMode: isHigh ? 'cinematic' : 'off',
+      shadowQuality: isUltra ? 'ultra' : (isHigh ? 'standard' : 'off'),
+      bloomMode: isUltra ? 'cinematic' : 'off',
       speedFxEnabled: isHigh,
-      exposure: isHigh ? 1.15 : 1.1,
-      resolutionScale: isHigh ? 1.5 : 1.0
+      exposure: isHigh ? 1.12 : 1.08,
+      resolutionScale: isUltra ? 1.25 : 1.0
     });
   }
 
@@ -534,7 +535,7 @@ export class GameRenderer {
         this.skyDome.position.copy(this.camera.position);
       }
       if (this.renderer.shadowMap.enabled) {
-        this._shadowFrameIdx = ((this._shadowFrameIdx || 0) + 1) % 2;
+        this._shadowFrameIdx = ((this._shadowFrameIdx || 0) + 1) % 3;
         if (this._shadowFrameIdx === 0) this.renderer.shadowMap.needsUpdate = true;
       }
       if (this.usePostProcessing && this.composer) {

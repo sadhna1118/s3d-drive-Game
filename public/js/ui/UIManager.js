@@ -144,6 +144,7 @@ export class UIManager {
     this.dateBoardPreview = document.getElementById('date-board-preview');
     this.dateVenueCards = document.getElementById('date-venue-cards');
     this.hudDateNavPill = document.getElementById('hud-date-nav-pill');
+    this.hudDateCoupleLabel = document.getElementById('hud-date-couple-label');
     this.hudDateVenueLabel = document.getElementById('hud-date-venue-label');
     this.hudDateDistLabel = document.getElementById('hud-date-dist-label');
     this.hudDateVenueSelect = document.getElementById('hud-date-venue-select');
@@ -1455,15 +1456,17 @@ export class UIManager {
   }
 
   showToast(text) {
+    document.querySelectorAll('.hud-toast-banner').forEach((old) => old.remove());
     const toast = document.createElement('div');
-    toast.className = 'hud-toast-banner glass-panel';
+    const isDateActive = this.screenHUD?.classList.contains('date-hud-active');
+    toast.className = isDateActive ? 'hud-toast-banner glass-panel toast-date-corner' : 'hud-toast-banner glass-panel';
     toast.textContent = text;
     document.body.appendChild(toast);
     setTimeout(() => toast.classList.add('show'), 50);
     setTimeout(() => {
       toast.classList.remove('show');
       setTimeout(() => toast.remove(), 400);
-    }, 3500);
+    }, 3200);
   }
 
   togglePause(show) {
@@ -1743,24 +1746,25 @@ export class UIManager {
 
     this.hudDateNavPill?.classList.toggle('hidden', !isDriving);
     if (isDriving) {
-      if (this.hudDateVenueLabel) {
-        this.hudDateVenueLabel.textContent = state.phase === 'DRIVE_HOME'
-          ? '🏡 DRIVE HOME SWEET HOME ♥'
-          : `❤️ ${venue.shortName.toUpperCase()}`;
-      }
-      if (this.hudDateDistLabel) {
-        const arrow = Math.abs(state.headingDeg) < 25 ? '⬆' : (state.headingDeg > 0 ? '↗' : '↖');
-        this.hudDateDistLabel.textContent = state.canPark ? `ARRIVED! (${state.distance}m)` : `${state.distance}m ${arrow}`;
-      }
-      if (this.btnHudParkCafe) {
-        this.btnHudParkCafe.textContent = state.phase === 'DRIVE_HOME'
-          ? '🏡 PARK AT HOME'
-          : '🅿️ PARK & OPEN HER DOOR';
-      }
-      if (this.hudDateVenueSelect) {
-        this.hudDateVenueSelect.classList.toggle('hidden', state.phase === 'DRIVE_HOME');
-        if (state.phase !== 'DRIVE_HOME' && this.hudDateVenueSelect.value !== venue.id) {
-          this.hudDateVenueSelect.value = venue.id;
+      const coupleText = `❤️ ${couple.partner1.toUpperCase()} ♥ ${couple.partner2.toUpperCase()}`;
+      const venueText = state.phase === 'DRIVE_HOME'
+        ? '🏡 DRIVE HOME SWEET HOME ♥'
+        : `${venue.shortName.toUpperCase()}`;
+      const arrow = Math.abs(state.headingDeg) < 25 ? '⬆' : (state.headingDeg > 0 ? '↗' : '↖');
+      const distText = state.canPark ? `ARRIVED! (${state.distance}m)` : `${state.distance}m ${arrow}`;
+      const parkText = state.phase === 'DRIVE_HOME' ? '🏡 PARK AT HOME' : '🅿️ PARK AT CAFÉ';
+      const navKey = `${coupleText}|${venueText}|${distText}|${parkText}|${venue.id}|${state.phase}`;
+      if (this._lastDateNavKey !== navKey) {
+        this._lastDateNavKey = navKey;
+        if (this.hudDateCoupleLabel) this.hudDateCoupleLabel.textContent = coupleText;
+        if (this.hudDateVenueLabel) this.hudDateVenueLabel.textContent = venueText;
+        if (this.hudDateDistLabel) this.hudDateDistLabel.textContent = distText;
+        if (this.btnHudParkCafe) this.btnHudParkCafe.textContent = parkText;
+        if (this.hudDateVenueSelect) {
+          this.hudDateVenueSelect.classList.toggle('hidden', state.phase === 'DRIVE_HOME');
+          if (state.phase !== 'DRIVE_HOME' && this.hudDateVenueSelect.value !== venue.id) {
+            this.hudDateVenueSelect.value = venue.id;
+          }
         }
       }
     }

@@ -167,8 +167,10 @@ export class CameraController {
     if (!targetMesh) return;
     this._carForward.set(0, 0, 1).applyQuaternion(targetMesh.quaternion).normalize();
     this.chaseForward.copy(this._carForward);
-    this.currentPosition.copy(targetMesh.position).addScaledVector(this._carForward, -6.4).add(new THREE.Vector3(0, 2.5, 0));
-    this.currentTarget.copy(targetMesh.position).addScaledVector(this._carForward, 4.5).add(new THREE.Vector3(0, 1.0, 0));
+    this.currentPosition.copy(targetMesh.position).addScaledVector(this._carForward, -6.4);
+    this.currentPosition.y += 2.5;
+    this.currentTarget.copy(targetMesh.position).addScaledVector(this._carForward, 4.5);
+    this.currentTarget.y += 1.0;
     this.camera.position.copy(this.currentPosition);
     this.camera.lookAt(this.currentTarget);
   }
@@ -274,13 +276,11 @@ export class CameraController {
     const chaseDist = (6.3 + speedRatio * 1.4 + (physics?.isNitroActive ? 0.65 : 0) + reversePull) * this.chaseDistanceMult;
     const chaseHeight = (2.45 - speedRatio * 0.25 + (physics?.isReversing ? 0.2 : 0)) * (0.9 + 0.1 * this.chaseDistanceMult);
 
-    this._idealPos.copy(carPos)
-      .addScaledVector(this.chaseForward, -chaseDist)
-      .add(new THREE.Vector3(0, chaseHeight, 0));
+    this._idealPos.copy(carPos).addScaledVector(this.chaseForward, -chaseDist);
+    this._idealPos.y += chaseHeight;
 
-    this._idealTarget.copy(carPos)
-      .addScaledVector(this.chaseForward, 4.5)
-      .add(new THREE.Vector3(0, 1.05, 0));
+    this._idealTarget.copy(carPos).addScaledVector(this.chaseForward, 4.5);
+    this._idealTarget.y += 1.05;
 
     const posAlpha = 1 - Math.exp(-12 * dt);
     const targetAlpha = 1 - Math.exp(-16 * dt);

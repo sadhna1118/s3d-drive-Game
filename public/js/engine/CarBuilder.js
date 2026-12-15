@@ -465,15 +465,13 @@ export class CarBuilder {
     });
 
     const carbonMaps = getCarbonMaps();
-    const carbonMaterial = new THREE.MeshPhysicalMaterial({
+    const carbonMaterial = new THREE.MeshStandardMaterial({
       color: 0x20252e,
       map: carbonMaps.map,
       bumpMap: carbonMaps.bumpMap,
       bumpScale: 0.012,
-      metalness: 0.42,
-      roughness: 0.30,
-      clearcoat: 0.75,
-      clearcoatRoughness: 0.14,
+      metalness: 0.52,
+      roughness: 0.28,
       envMapIntensity: 1.35
     });
 
@@ -751,9 +749,13 @@ export class CarBuilder {
           child.material.color.setHex(CALIPER_COLORS[caliperIdx]);
           caliperMaterials.push(child.material);
         }
-        if (child !== contactShadow && child.material !== underglowMaterial && !nitroCones.includes(child) && !headlightBeams.includes(child)) {
+        const isNoShadow = !!(child.userData?.noShadow || child.parent?.userData?.noShadow || child.parent?.parent?.userData?.noShadow);
+        const isMinor = child.name === 'brake_rotor' || child.name === 'brake_caliper' || (child.material && child.material.isMeshBasicMaterial);
+        if (child !== contactShadow && child.material !== underglowMaterial && !nitroCones.includes(child) && !headlightBeams.includes(child) && !isNoShadow && !isMinor) {
           child.castShadow = true;
           child.receiveShadow = true;
+        } else {
+          child.castShadow = false;
         }
       });
     };
@@ -999,8 +1001,8 @@ export class CarBuilder {
     const seatZ = isThar ? -0.18 : (isSuv ? -0.24 : (isRolls ? -0.34 : -0.06));
     const xSep = isSuv ? 0.36 : (isRolls ? 0.34 : 0.28);
 
-    const skinMatA = new THREE.MeshPhysicalMaterial({ color: 0xd99b72, roughness: 0.48, metalness: 0.02, clearcoat: 0.08 });
-    const skinMatB = new THREE.MeshPhysicalMaterial({ color: 0xe2a882, roughness: 0.46, metalness: 0.02, clearcoat: 0.08 });
+    const skinMatA = new THREE.MeshStandardMaterial({ color: 0xd99b72, roughness: 0.48, metalness: 0.02 });
+    const skinMatB = new THREE.MeshStandardMaterial({ color: 0xe2a882, roughness: 0.46, metalness: 0.02 });
     const lipMat = new THREE.MeshStandardMaterial({ color: 0xb94a58, roughness: 0.42 });
     const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     const eyeIrisMat = new THREE.MeshBasicMaterial({ color: 0x1e130c });
@@ -1204,12 +1206,13 @@ export class CarBuilder {
     const roofY = isSuv ? 1.82 : 1.16;
 
     const decorGroup = new THREE.Group();
+    decorGroup.userData.noShadow = true;
     const redRoseMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.42 });
     const pinkRoseMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.45 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.68 });
     const satinRibbonMat = new THREE.MeshStandardMaterial({ color: 0xfef2f2, roughness: 0.25, metalness: 0.15 });
     const candleWaxMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.4 });
-    const lanternGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xfff5e6, roughness: 0.1, transparent: true, opacity: 0.36 });
+    const lanternGlassMat = new THREE.MeshStandardMaterial({ color: 0xfff5e6, roughness: 0.14, transparent: true, opacity: 0.36 });
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
     const rubyHeartMat = new THREE.MeshStandardMaterial({ color: 0xff2a6d, emissive: 0x7a092c, emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.3 });
     const fairyMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
@@ -1286,60 +1289,55 @@ export class CarBuilder {
       });
     }
 
-    // 4. 3D Beveled Custom Couple Heart Name Board Cassette + Sculpted 3D Ruby Hearts
+    // 4. Low-Profile Rear Bumper Couple Heart License Badge (sits below chase-cam horizon so center road is 100% clear)
     const boardGroup = new THREE.Group();
-    boardGroup.position.set(0, isSuv ? 1.50 : deckY + 0.26, isSuv ? -1.92 : -1.65);
+    boardGroup.position.set(0, isSuv ? 0.50 : 0.42, isSuv ? -2.20 : -2.18);
 
     const n1 = (coupleNames?.partner1 || 'Aarav').trim().slice(0, 14).toUpperCase();
     const n2 = (coupleNames?.partner2 || 'Meera').trim().slice(0, 14).toUpperCase();
 
     const hCanvas = document.createElement('canvas');
-    hCanvas.width = 512; hCanvas.height = 192;
+    hCanvas.width = 512; hCanvas.height = 160;
     const hCtx = hCanvas.getContext('2d');
-    const hGrad = hCtx.createLinearGradient(0, 0, 512, 192);
+    const hGrad = hCtx.createLinearGradient(0, 0, 512, 160);
     hGrad.addColorStop(0, '#36071c');
     hGrad.addColorStop(0.5, '#660e34');
     hGrad.addColorStop(1, '#36071c');
     hCtx.fillStyle = hGrad;
-    hCtx.fillRect(0, 0, 512, 192);
+    hCtx.fillRect(0, 0, 512, 160);
     hCtx.strokeStyle = '#ff6b9d';
-    hCtx.lineWidth = 10;
-    hCtx.strokeRect(8, 8, 496, 176);
+    hCtx.lineWidth = 8;
+    hCtx.strokeRect(8, 8, 496, 144);
     hCtx.fillStyle = '#ffd166';
-    hCtx.font = 'bold 24px Rajdhani, sans-serif';
+    hCtx.font = 'bold 22px Rajdhani, sans-serif';
     hCtx.textAlign = 'center';
-    hCtx.fillText('♥ S3D DATE DRIVE ♥', 256, 48);
+    hCtx.fillText('♥ S3D DATE DRIVE ♥', 256, 44);
     hCtx.fillStyle = '#ffffff';
     hCtx.font = 'bold 38px Orbitron, sans-serif';
-    hCtx.fillText(`${n1} ♥ ${n2}`, 256, 114);
+    hCtx.fillText(`${n1} ♥ ${n2}`, 256, 108);
     hCtx.fillStyle = '#fecdd3';
-    hCtx.font = 'bold 20px Rajdhani, sans-serif';
-    hCtx.fillText('FOREVER TOGETHER', 256, 160);
+    hCtx.font = 'bold 18px Rajdhani, sans-serif';
+    hCtx.fillText('FOREVER TOGETHER', 256, 144);
 
     const heartTex = new THREE.CanvasTexture(hCanvas);
     if (THREE.sRGBEncoding) heartTex.encoding = THREE.sRGBEncoding;
 
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.58, 0.08), goldMat);
-    const faceMat = new THREE.MeshStandardMaterial({ map: heartTex, roughness: 0.35, metalness: 0.12 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.045), goldMat);
+    const faceMat = new THREE.MeshStandardMaterial({ map: heartTex, roughness: 0.38, metalness: 0.10 });
     const tablet = new THREE.Mesh(
-      new THREE.BoxGeometry(1.42, 0.50, 0.11),
+      new THREE.BoxGeometry(0.70, 0.18, 0.06),
       [goldMat, goldMat, goldMat, goldMat, faceMat, faceMat]
     );
 
-    // Sculpted 3D Extruded Ruby Hearts Flanking & Crowning the Nameplate
-    const heartGeoSmall = this.createHeart3DGeometry(0.11, 0.045);
-    [-0.82, 0.82].forEach((hx) => {
+    // Compact Sculpted 3D Ruby Hearts Flanking Rear Badge
+    const heartGeoSmall = this.createHeart3DGeometry(0.06, 0.025);
+    [-0.44, 0.44].forEach((hx) => {
       const hSculpt = new THREE.Mesh(heartGeoSmall, rubyHeartMat);
-      hSculpt.position.set(hx, 0.02, 0);
+      hSculpt.position.set(hx, 0, 0);
       boardGroup.add(hSculpt);
     });
 
-    const stanchL = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.28, 8), goldMat);
-    stanchL.position.set(-0.45, -0.25, 0);
-    const stanchR = stanchL.clone();
-    stanchR.position.x = 0.45;
-
-    boardGroup.add(frame, tablet, stanchL, stanchR);
+    boardGroup.add(frame, tablet);
     decorGroup.add(boardGroup);
     group.add(decorGroup);
   }
@@ -1647,7 +1645,7 @@ export class CarBuilder {
 
     const glassCover = new THREE.Mesh(
       new THREE.BoxGeometry(width * 0.96, height * 0.94, 0.02),
-      new THREE.MeshPhysicalMaterial({ color: 0xeaf4ff, transparent: true, opacity: 0.26, roughness: 0.03, clearcoat: 1.0 })
+      new THREE.MeshStandardMaterial({ color: 0xeaf4ff, transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0.25 })
     );
     glassCover.position.set(0, 0, 0.072);
 
@@ -1950,11 +1948,10 @@ export class CarBuilder {
     rotor.name = 'brake_rotor';
     wheelGroup.add(rotor);
 
-    const caliperMat = new THREE.MeshPhysicalMaterial({
+    const caliperMat = new THREE.MeshStandardMaterial({
       color: rimStyle === 1 ? 0x00d8ff : 0xe01122,
       metalness: 0.55,
-      roughness: 0.22,
-      clearcoat: 0.9
+      roughness: 0.25
     });
     const caliper = new THREE.Mesh(new THREE.BoxGeometry(width * 0.44, radius * 0.42, radius * 0.30), caliperMat);
     caliper.name = 'brake_caliper';
@@ -2627,9 +2624,9 @@ export class CarBuilder {
     halo.position.set(0, 0.64, 0.10);
     const haloPillar = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.22, 0.045), carbonMat);
     haloPillar.position.set(0, 0.53, 0.45);
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 18), new THREE.MeshPhysicalMaterial({ color: 0xffd000, metalness: 0.7, roughness: 0.12, clearcoat: 1.0 }));
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffd000, metalness: 0.72, roughness: 0.16 }));
     helmet.position.set(0, 0.56, -0.14);
-    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.168, 14, 10, -0.8, 1.6, 0.85, 0.48), new THREE.MeshPhysicalMaterial({ color: 0x111827, metalness: 0.9, roughness: 0.04, clearcoat: 1.0 }));
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 10, -0.8, 1.6, 0.85, 0.48), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.9, roughness: 0.08 }));
     visor.position.copy(helmet.position);
     group.add(halo, haloPillar, helmet, visor);
 

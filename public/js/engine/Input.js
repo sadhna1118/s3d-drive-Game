@@ -11,17 +11,17 @@ export const GRAPHICS_PRESETS = {
     bloomMode: 'cinematic',
     speedFxEnabled: true,
     headlightsEnabled: true,
-    resolutionScale: 1.4,
+    resolutionScale: 1.25,
     exposure: 1.15
   },
   high: {
     id: 'high',
     shadowQuality: 'standard',
-    bloomMode: 'subtle',
+    bloomMode: 'off',
     speedFxEnabled: true,
     headlightsEnabled: true,
     resolutionScale: 1.0,
-    exposure: 1.12
+    exposure: 1.10
   },
   medium: {
     id: 'medium',
@@ -46,10 +46,10 @@ export const GRAPHICS_PRESETS = {
 export const DEFAULT_SYSTEM_SETTINGS = {
   graphicsPreset: 'high',
   shadowQuality: 'standard',
-  bloomMode: 'subtle',
+  bloomMode: 'off',
   speedFxEnabled: true,
   headlightsEnabled: true,
-  exposure: 1.12,
+  exposure: 1.10,
   resolutionScale: 1.0,
   fovScale: 'normal', // 'off' | 'normal' | 'intense'
   cameraDistance: 'medium', // 'close' | 'medium' | 'wide'
@@ -209,7 +209,7 @@ export class InputManager {
 
   loadSystemSettings() {
     try {
-      const raw = localStorage.getItem('s3d_system_settings_v2');
+      const raw = localStorage.getItem('s3d_system_settings_v3');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
@@ -221,7 +221,7 @@ export class InputManager {
 
   saveSystemSettings() {
     try {
-      localStorage.setItem('s3d_system_settings_v2', JSON.stringify(this.systemSettings));
+      localStorage.setItem('s3d_system_settings_v3', JSON.stringify(this.systemSettings));
     } catch (e) {}
   }
 

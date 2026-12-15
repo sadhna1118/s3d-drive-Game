@@ -1226,7 +1226,8 @@ class GameApp {
     if ((this.crashSlowMoTimer || 0) > 0) this.crashSlowMoTimer = Math.max(0, this.crashSlowMoTimer - dt);
     if ((this.crashSlowMoCooldown || 0) > 0) this.crashSlowMoCooldown = Math.max(0, this.crashSlowMoCooldown - dt);
     const simDt = (this.state === 'RACING' && (this.crashSlowMoTimer || 0) > 0) ? dt * 0.42 : dt;
-    this.track?.updateWorldAnimations?.(simDt);
+    const focusPos = this.playerCar?.mesh?.position || this.showroomCar?.mesh?.position || this.renderer?.camera?.position || null;
+    this.track?.updateWorldAnimations?.(simDt, focusPos);
 
     if (this.isPaused) {
       this.renderer.render();
@@ -1321,7 +1322,6 @@ class GameApp {
         this.playerCar.update(simDt, carFrameInput, this.particles, this.audio);
         if (this.mode === 'DATE_DRIVE' && this.state === 'RACING') {
           this.dateExperience?.update?.(dt);
-          this.track?.updateWorldAnimations?.(simDt);
         }
         this.cameraCtrl.update(dt, this.playerCar.mesh, this.playerCar.physics);
         this.renderer.updateShadowTarget(this.playerCar.mesh.position);
@@ -1406,7 +1406,7 @@ class GameApp {
         this.remotePlayers.forEach(p => p.update(dt, null, this.particles, null));
       }
 
-      const leaderboard = this.calculateLeaderboard();
+      const leaderboard = currentLeaderboard;
       const modeLabels = {
         GP: 'GRAND PRIX',
         DRIFT_ARENA: 'DRIFT ARENA',

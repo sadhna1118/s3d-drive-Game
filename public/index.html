@@ -702,7 +702,7 @@
       </div>
 
       <!-- Center Lap Times & Radio -->
-      <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
+      <div class="hud-center-col" style="display:flex; flex-direction:column; align-items:center; gap:4px;">
         <div class="hud-timer-box glass-panel">
           <span id="hud-time-current" class="hud-timer-main">00:00.00</span>
           <span class="hud-timer-best">BEST: <span id="hud-time-best">--:--.--</span></span>
@@ -745,20 +745,22 @@
       </div>
     </div>
 
-    <!-- Top-Pinned Date Navigator Bar (never blocks center road view!) -->
+    <!-- Top-of-Sky Date Name Banner & Destination Bar (keeps full road view 100% open!) -->
     <div id="hud-date-nav-pill" class="hud-date-nav-pill glass-panel interactive hidden">
-      <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; justify-content:center;">
-        <span id="hud-date-venue-label" style="font-family:'Orbitron'; font-size:11px; font-weight:800; color:#ff8cb8;">❤️ SHAH RASOI ★</span>
+      <div class="hud-date-nav-inner">
+        <span id="hud-date-couple-label" class="hud-date-couple-tag">❤️ AARAV ♥ MEERA</span>
+        <span class="hud-date-sep">•</span>
+        <span id="hud-date-venue-label" style="font-family:'Orbitron'; font-size:10px; font-weight:800; color:#ff9cc2;">SHAH RASOI ★</span>
         <span class="pure-veg-badge">PURE VEG</span>
-        <span id="hud-date-dist-label" style="font-family:'Orbitron'; font-size:11px; color:#ffd166;">140m ↗</span>
-        <select id="hud-date-venue-select" class="settings-select" style="width:auto; min-width:130px; padding:2px 7px; font-size:10px;">
+        <span id="hud-date-dist-label" style="font-family:'Orbitron'; font-size:10px; font-weight:800; color:#ffd166;">140m ↗</span>
+        <select id="hud-date-venue-select" class="settings-select" style="width:auto; min-width:120px; padding:1px 6px; font-size:10px; height:22px;">
           <option value="shah_rasoi">★ Shah Rasoi (Favorite)</option>
           <option value="velvet_brew">Velvet Brew Café</option>
           <option value="moonlight_courtyard">Moonlight Courtyard</option>
           <option value="rosewood_bistro">Rosewood Bistro</option>
         </select>
-        <button id="btn-hud-park-cafe" type="button" class="cyber-btn cyber-btn-love" style="padding:3px 9px; font-size:10px;">
-          🅿️ ENTER GATE
+        <button id="btn-hud-park-cafe" type="button" class="cyber-btn cyber-btn-love" style="padding:2px 8px; font-size:10px; height:22px;">
+          🅿️ PARK AT CAFÉ
         </button>
       </div>
     </div>

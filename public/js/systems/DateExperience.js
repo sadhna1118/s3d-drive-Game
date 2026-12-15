@@ -219,6 +219,7 @@ export class DateExperienceManager {
     this._v1 = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
     this._v3 = new THREE.Vector3();
+    this._upAxis = new THREE.Vector3(0, 1, 0);
 
     this._lastEmitAt = 0;
     this._lastEmitDist = -999;
@@ -270,12 +271,12 @@ export class DateExperienceManager {
       p.position.copy(pos);
       p.position.y = 0.05;
       p.rotationY = rotY;
-      p.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      p.quaternion.setFromAxisAngle(this._upAxis, rotY);
     }
     if (this.playerCar.mesh) {
       this.playerCar.mesh.position.copy(pos);
       this.playerCar.mesh.position.y = 0.05;
-      this.playerCar.mesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      this.playerCar.mesh.quaternion.setFromAxisAngle(this._upAxis, rotY);
     }
   }
 
@@ -432,7 +433,7 @@ export class DateExperienceManager {
 
   createStandingPerson(isGirl = false) {
     const root = new THREE.Group();
-    const skinMat = new THREE.MeshPhysicalMaterial({ color: isGirl ? 0xe5ad87 : 0xdc9f76, roughness: 0.46, clearcoat: 0.08 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0xe5ad87 : 0xdc9f76, roughness: 0.46 });
     const hairMat = new THREE.MeshStandardMaterial({ color: 0x161212, roughness: 0.65 });
     const suitMat = new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.55 });
     const trouserMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.68 });
@@ -646,14 +647,13 @@ export class DateExperienceManager {
     pivot.position.set(isSuv ? -1.04 : -1.00, isSuv ? 0.68 : 0.42, 0.58);
 
     const paintCol = new THREE.Color(carColorHex || '#00f0ff');
-    const doorPaintMat = new THREE.MeshPhysicalMaterial({
+    const doorPaintMat = new THREE.MeshStandardMaterial({
       color: paintCol,
       metalness: 0.72,
-      roughness: 0.24,
-      clearcoat: 0.85
+      roughness: 0.24
     });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 });
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.34, roughness: 0.08 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.34, roughness: 0.12 });
 
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.09, isSuv ? 0.64 : 0.50, 1.08), doorPaintMat);
     leaf.position.set(0, 0, -0.54);
@@ -882,7 +882,7 @@ export class DateExperienceManager {
       sauce.position.y = 0.038;
       dishGroup.add(board, dough, sauce);
     } else if (dish.propType === 'shake' || dish.propType === 'juice') {
-      const glassMat = new THREE.MeshPhysicalMaterial({ color: dish.color || 0x5c2d0e, transparent: true, opacity: 0.88, roughness: 0.1 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: dish.color || 0x5c2d0e, transparent: true, opacity: 0.88, roughness: 0.14 });
       const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.038, 0.16, 12), glassMat);
       glass.position.y = 0.085;
       const whip = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), dish.propType === 'shake' ? creamMat : foodMat);

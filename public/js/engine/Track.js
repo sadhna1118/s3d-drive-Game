@@ -1309,7 +1309,13 @@ export class Track {
     });
   }
 
-  updateWorldAnimations(dt) {
+  updateWorldAnimations(dt, focusPos = null) {
+    if (this.venueDetailLODs && this.venueDetailLODs.length && focusPos) {
+      for (let i = 0; i < this.venueDetailLODs.length; i++) {
+        const lod = this.venueDetailLODs[i];
+        lod.group.visible = focusPos.distanceToSquared(lod.pos) < 34225;
+      }
+    }
     if (this.metroTrain) {
       this.metroPosX += dt * 28;
       if (this.metroPosX > 360) this.metroPosX = -360;
@@ -1319,6 +1325,7 @@ export class Track {
     if (this.candleFlames && this.candleFlames.length) {
       for (let i = 0; i < this.candleFlames.length; i++) {
         const f = this.candleFlames[i];
+        if (f.userData?.ownerGroup && !f.userData.ownerGroup.visible) continue;
         const s = 0.85 + Math.sin(t + i * 1.9) * 0.18 + Math.cos(t * 2.3 + i) * 0.1;
         f.scale.set(0.92 + (s - 0.9) * 0.3, s * 1.15, 0.92 + (s - 0.9) * 0.3);
       }
@@ -1330,7 +1337,7 @@ export class Track {
     if (this.redBalloons && this.redBalloons.length) {
       for (let i = 0; i < this.redBalloons.length; i++) {
         const b = this.redBalloons[i];
-        if (!b?.mesh) continue;
+        if (!b?.mesh || (b.ownerGroup && !b.ownerGroup.visible)) continue;
         b.mesh.position.y = b.baseY + Math.sin(t * 0.55 + i * 0.8) * 0.14;
         b.mesh.rotation.z = Math.sin(t * 0.42 + i * 1.1) * 0.08;
       }
@@ -1339,6 +1346,7 @@ export class Track {
       for (let i = 0; i < this.parkCharacters.length; i++) {
         const pc = this.parkCharacters[i];
         if (!pc?.group) continue;
+        if (focusPos && pc.group.position.distanceToSquared(focusPos) > 40000 && !pc.ownerPav) continue;
         const phase = t * 0.32 + i * 1.4;
         if (pc.walkRadius > 0) {
           const ang = phase * 0.16;
@@ -1592,8 +1600,22 @@ export class Track {
   getTerrainY(x, z) {
     // Always keep a generous 32m corridor around the entire road curve safely below the asphalt!
     let minSq = Infinity;
-    let nearestY = 0;
-    for (let i = 0; i < this.samplePoints.length; i++) {
+    let nearestIdx = 0;
+    const spLen = this.samplePoints.length;
+    for (let i = 0; i < spLen; i += 6) {
+      const sp = this.samplePoints[i];
+      const dx = x - sp.position.x;
+      const dz = z - sp.position.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minSq) {
+        minSq = dSq;
+        nearestIdx = i;
+      }
+    }
+    let nearestY = spLen > 0 ? this.samplePoints[nearestIdx].position.y : 0;
+    const rStart = Math.max(0, nearestIdx - 5);
+    const rEnd = Math.min(spLen - 1, nearestIdx + 5);
+    for (let i = rStart; i <= rEnd; i++) {
       const sp = this.samplePoints[i];
       const dx = x - sp.position.x;
       const dz = z - sp.position.z;
@@ -1705,7 +1727,7 @@ export class Track {
     const groundTint = isRain
       ? 0x76947a
       : (preset?.isNight ? 0x627a5e : (preset?.isFog ? 0x99ab99 : 0xe4eedc));
-    const groundGeo = new THREE.PlaneGeometry(2200, 2200, 96, 96);
+    const groundGeo = new THREE.PlaneGeometry(2200, 2200, 64, 64);
     groundGeo.rotateX(-Math.PI / 2);
     const posAttr = groundGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
@@ -2221,13 +2243,14 @@ export class Track {
       string.position.y = -0.68;
       bGroup.add(heart, string);
       corner.add(bGroup);
-      this.redBalloons.push({ mesh: bGroup, baseY: by });
+      this.redBalloons.push({ mesh: bGroup, baseY: by, ownerGroup: parentPav });
     });
 
     // Heart candle arrangement at base
     [[-1.15, 0.9], [1.15, 0.9], [-0.75, 1.45], [0.75, 1.45]].forEach(([cx, cz]) => {
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), flameMat);
       flame.position.set(cx, 0.28, cz);
+      flame.userData.ownerGroup = parentPav;
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.2, 8), fairyMat);
       pillar.position.set(cx, 0.1, cz);
       corner.add(pillar, flame);
@@ -2240,6 +2263,10 @@ export class Track {
 
   buildSingleCafePavilion(spec) {
     const pav = new THREE.Group();
+    const detailGroup = new THREE.Group();
+    pav.add(detailGroup);
+    if (!this.venueDetailLODs) this.venueDetailLODs = [];
+    this.venueDetailLODs.push({ group: detailGroup, pos: spec.pavilionPos });
     pav.position.copy(spec.pavilionPos);
     const dirToPark = spec.parkingPos.clone().sub(spec.pavilionPos);
     dirToPark.y = 0;
@@ -2328,7 +2355,7 @@ export class Track {
       });
     });
 
-    // Chandelier & Warm Fairy String Lights Canopy
+    // Chandelier & Warm Fairy String Lights Canopy (LOD-managed micro props)
     [-2.8, 0, 2.8].forEach((cz) => {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.08, 0.08), goldMat);
       bar.position.set(0, 5.45, cz);
@@ -2336,13 +2363,13 @@ export class Track {
       for (let bx = -3.8; bx <= 3.8; bx += 1.25) {
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), fairyMat);
         bulb.position.set(bx, 5.32 - Math.cos(bx * 0.4) * 0.14, cz);
-        pav.add(bulb);
+        detailGroup.add(bulb);
       }
     });
     const chandelier = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.05, 8, 20), goldMat);
     chandelier.rotation.x = Math.PI / 2;
     chandelier.position.set(0, 4.35, 0);
-    pav.add(chandelier);
+    detailGroup.add(chandelier);
 
     // Restaurant Illuminated Marquee Signboard
     const archBeam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.4, 0.6), goldMat);
@@ -2375,22 +2402,23 @@ export class Track {
     const tableMatRunner = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 16), velvetMat);
     tableMatRunner.position.set(0, 1.455, 0);
     pav.add(tableMatRunner);
-    const crystalMat = new THREE.MeshPhysicalMaterial({ color: 0xeef8ff, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.72 });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0xeef8ff, metalness: 0.18, roughness: 0.08, transparent: true, opacity: 0.72 });
     [-0.42, 0.42].forEach((gx) => {
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.06, 0.16, 8), crystalMat);
       stem.position.set(gx, 1.53, -0.44);
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.028, 0.14, 10), crystalMat);
       cup.position.set(gx, 1.67, -0.44);
-      pav.add(stem, cup);
+      detailGroup.add(stem, cup);
     });
     const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.22, 10), crystalMat);
     vase.position.set(0, 1.56, 0.48);
     for (let r = 0; r < 3; r++) {
       const rBulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), roseMat);
       rBulb.position.set((r - 1) * 0.06, 1.72 + (r === 1 ? 0.04 : 0), 0.48);
-      pav.add(rBulb);
+      detailGroup.add(rBulb);
     }
-    pav.add(tableLeg, tableTop, vase);
+    pav.add(tableLeg, tableTop);
+    detailGroup.add(vase);
 
     // 2 INDIVIDUAL MOVABLE VELVET DINING CHAIRS SIDE-BY-SIDE (Cozy Sweetheart Date Seating!)
     const girlChairRestLocal = new THREE.Vector3(0.40, 0.50, -1.04);
@@ -2404,8 +2432,8 @@ export class Track {
     boyChair.rotation.y = 0.32; // angled lovingly beside girlfriend & table
     pav.add(girlChair, boyChair);
 
-    // Build Dedicated "Will You Marry Me?" Proposing Corner Gate & Red Heart Balloons
-    const proposeCorner = this.buildProposingCorner(pav, goldMat, roseMat, flameMat);
+    // Build Dedicated "Will You Marry Me?" Proposing Corner Gate & Red Heart Balloons inside LOD group
+    const proposeCorner = this.buildProposingCorner(detailGroup, goldMat, roseMat, flameMat);
 
     // Welcoming Pure Veg Host beside entrance carpet
     const hostChar = this.createParkVisitor(spec.accentColorHex, 0xd4966c, false);
@@ -2430,7 +2458,8 @@ export class Track {
       pillar.position.set(cx, cy + h * 0.5, cz);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.20, 6), flameMat);
       flame.position.set(cx, cy + h + 0.10, cz);
-      pav.add(pillar, flame);
+      flame.userData.ownerGroup = detailGroup;
+      detailGroup.add(pillar, flame);
       this.candleFlames.push(flame);
     });
 
@@ -2585,6 +2614,7 @@ export class Track {
 
   buildDatePavilion() {
     this.dateVenues = {};
+    this.venueDetailLODs = [];
     if (!this.dateLayoutSpecs || !this.dateLayoutSpecs.length) {
       this.computeDateVenueSpecs();
     }

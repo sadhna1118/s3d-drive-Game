@@ -146,8 +146,7 @@ export class GLBCarLoader {
         paintMaterials.push(cloned);
       } else if (kind === 'glass') {
         cloned.transparent = true;
-        if ('clearcoat' in cloned) cloned.clearcoat = 1.0;
-        if ('envMapIntensity' in cloned) cloned.envMapIntensity = 2.0;
+        if ('envMapIntensity' in cloned) cloned.envMapIntensity = 1.8;
         glassMaterials.push(cloned);
       } else if (kind === 'tail') {
         tailMaterials.push(cloned);
@@ -164,8 +163,10 @@ export class GLBCarLoader {
 
     rawRoot.traverse((obj) => {
       if (!obj.isMesh) return;
-      obj.castShadow = true;
-      obj.receiveShadow = true;
+      const objLabel = (obj.name || '').toLowerCase();
+      const isMinorMesh = /interior|seat|dash|cockpit|mirror|badge|emblem|logo|screw|bolt|caliper|disc|rotor|glass|window|windshield|windscreen|light|lamp/i.test(objLabel);
+      obj.castShadow = !isMinorMesh;
+      obj.receiveShadow = !isMinorMesh;
 
       const assignMat = (mat) => {
         if (!mat) return mat;
